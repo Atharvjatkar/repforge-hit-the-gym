@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepForge — Train. Recover. Repeat.</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">RF</div>
+        <div>
+          <h1>RepForge</h1>
+          <p class="brand-sub">Track 02 · Athletic Habit &amp; Strength OS</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="date-picker-wrap">
+          <span class="sr-only">Active Date</span>
+          <input type="date" id="activeDateInput" />
+        </label>
+        <div class="pill streak-pill" id="streakBadge">
+          <span class="dot"></span>
+          <span id="streakBadgeText">0-Day Streak</span>
+        </div>
+        <button class="btn btn-ghost" id="openGoalsBtn" type="button">Targets</button>
+        <a class="btn btn-primary" href="#workoutLoggerCard">+ Log Session</a>
+      </div>
+    </header>
+
+    <section class="hero-metrics" aria-label="Weekly performance summary">
+      <article class="metric-card accent-lime">
+        <span class="metric-label">Weekly Sessions</span>
+        <div class="metric-value" id="metricSessions">0 / 4</div>
+        <div class="metric-bar"><div class="metric-bar-fill" id="metricSessionsBar"></div></div>
+      </article>
+      <article class="metric-card accent-cyan">
+        <span class="metric-label">Today's Readiness</span>
+        <div class="metric-value" id="metricReadiness">0%</div>
+        <span class="metric-sub" id="metricReadinessSub">Habits &amp; recovery</span>
+      </article>
+      <article class="metric-card accent-amber">
+        <span class="metric-label">7-Day Volume</span>
+        <div class="metric-value" id="metricVolume">0 kg</div>
+        <span class="metric-sub" id="metricWorkoutStreak">0-day lift streak</span>
+      </article>
+      <article class="metric-card accent-purple">
+        <span class="metric-label">Consistency Streak</span>
+        <div class="metric-value" id="metricConsistency">0 days</div>
+        <span class="metric-sub">Workout or 60%+ daily habits</span>
+      </article>
+    </section>
+
+    <main class="main-grid">
+      <!-- Left Column: Daily Habits + Rest Timer + Coach -->
+      <section class="col-stack">
+        <article class="card" id="habitsCard">
+          <div class="card-head">
+            <div>
+              <h2>Daily Habit Rings</h2>
+              <p class="muted" id="habitsDateLabel">Today</p>
+            </div>
+            <button class="chip-toggle" id="mobilityToggleBtn" type="button" aria-pressed="false">
+              Mobility: Off
+            </button>
+          </div>
+
+          <div class="rings-grid">
+            <div class="ring-tile" data-habit="water">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 100 100" class="ring-svg">
+                  <circle class="ring-track" cx="50" cy="50" r="40" />
+                  <circle class="ring-fill ring-cyan" id="waterRing" cx="50" cy="50" r="40" />
+                </svg>
+                <div class="ring-center">
+                  <strong id="waterVal">0</strong>
+                  <span>ml</span>
+                </div>
+              </div>
+              <div class="ring-meta">
+                <span class="ring-title">Hydration</span>
+                <span class="ring-goal" id="waterGoalLabel">/ 3000 ml</span>
+              </div>
+              <div class="ring-actions">
+                <button class="btn-mini" data-habit-action="water" data-delta="250" type="button">+250</button>
+                <button class="btn-mini" data-habit-action="water" data-delta="500" type="button">+500</button>
+                <button class="btn-mini btn-mini-dim" data-habit-action="water" data-delta="-250" type="button">-250</button>
+              </div>
+            </div>
+
+            <div class="ring-tile" data-habit="steps">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 100 100" class="ring-svg">
+                  <circle class="ring-track" cx="50" cy="50" r="40" />
+                  <circle class="ring-fill ring-lime" id="stepsRing" cx="50" cy="50" r="40" />
+                </svg>
+                <div class="ring-center">
+                  <strong id="stepsVal">0</strong>
+                  <span>steps</span>
+                </div>
+              </div>
+              <div class="ring-meta">
+                <span class="ring-title">Movement</span>
+                <span class="ring-goal" id="stepsGoalLabel">/ 10,000</span>
+              </div>
+              <div class="ring-actions">
+                <button class="btn-mini" data-habit-action="steps" data-delta="1000" type="button">+1k</button>
+                <button class="btn-mini" data-habit-action="steps" data-delta="2500" type="button">+2.5k</button>
+                <button class="btn-mini btn-mini-dim" data-habit-action="steps" data-delta="-500" type="button">-500</button>
+              </div>
+            </div>
+
+            <div class="ring-tile" data-habit="sleep">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 100 100" class="ring-svg">
+                  <circle class="ring-track" cx="50" cy="50" r="40" />
+                  <circle class="ring-fill ring-purple" id="sleepRing" cx="50" cy="50" r="40" />
+                </svg>
+                <div class="ring-center">
+                  <strong id="sleepVal">0</strong>
+                  <span>hrs</span>
+                </div>
+              </div>
+              <div class="ring-meta">
+                <span class="ring-title">Sleep</span>
+                <span class="ring-goal" id="sleepGoalLabel">/ 8h</span>
+              </div>
+              <div class="ring-actions">
+                <button class="btn-mini" data-habit-action="sleep" data-delta="0.5" type="button">+0.5h</button>
+                <button class="btn-mini" data-habit-action="sleep" data-delta="1" type="button">+1h</button>
+                <button class="btn-mini btn-mini-dim" data-habit-action="sleep" data-delta="-0.5" type="button">-0.5h</button>
+              </div>
+            </div>
+
+            <div class="ring-tile" data-habit="protein">
+              <div class="ring-wrap">
+                <svg viewBox="0 0 100 100" class="ring-svg">
+                  <circle class="ring-track" cx="50" cy="50" r="40" />
+                  <circle class="ring-fill ring-amber" id="proteinRing" cx="50" cy="50" r="40" />
+                </svg>
+                <div class="ring-center">
+                  <strong id="proteinVal">0</strong>
+                  <span>g</span>
+                </div>
+              </div>
+              <div class="ring-meta">
+                <span class="ring-title">Protein</span>
+                <span class="ring-goal" id="proteinGoalLabel">/ 140 g</span>
+              </div>
+              <div class="ring-actions">
+                <button class="btn-mini" data-habit-action="protein" data-delta="25" type="button">+25g</button>
+                <button class="btn-mini" data-habit-action="protein" data-delta="40" type="button">+40g</button>
+                <button class="btn-mini btn-mini-dim" data-habit-action="protein" data-delta="-10" type="button">-10g</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card timer-card">
+          <div class="card-head">
+            <div>
+              <h2>Live Rest Timer</h2>
+              <p class="muted">Audio alert between heavy sets</p>
+            </div>
+            <span class="badge" id="timerStatusBadge">READY</span>
+          </div>
+
+          <div class="timer-body">
+            <div class="timer-ring-wrap">
+              <svg viewBox="0 0 120 120" class="timer-svg">
+                <circle class="timer-track" cx="60" cy="60" r="52" />
+                <circle class="timer-progress" id="timerProgressCircle" cx="60" cy="60" r="52" />
+              </svg>
+              <div class="timer-display">
+                <span id="timerClock">01:30</span>
+                <small id="timerPresetLabel">90s Target</small>
+              </div>
+            </div>
+
+            <div class="timer-controls">
+              <div class="preset-row">
+                <button class="preset-btn" data-seconds="45" type="button">45s</button>
+                <button class="preset-btn" data-seconds="60" type="button">60s</button>
+                <button class="preset-btn active" data-seconds="90" type="button">90s</button>
+                <button class="preset-btn" data-seconds="120" type="button">120s</button>
+                <button class="preset-btn" data-seconds="180" type="button">180s</button>
+              </div>
+              <div class="timer-btn-row">
+                <button class="btn btn-primary" id="timerToggleBtn" type="button">Start Rest</button>
+                <button class="btn btn-ghost" id="timerMinusBtn" type="button">-15s</button>
+                <button class="btn btn-ghost" id="timerPlusBtn" type="button">+15s</button>
+                <button class="btn btn-ghost" id="timerResetBtn" type="button">Reset</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card coach-card">
+          <div class="card-head">
+            <div>
+              <h2>RepForge Coach</h2>
+              <p class="muted" id="coachSourceLabel">Built-in Telemetry Engine</p>
+            </div>
+            <button class="btn btn-cyan" id="refreshCoachBtn" type="button">Analyze Today</button>
+          </div>
+          <div class="coach-output" id="coachOutput">
+            <p class="coach-summary" id="coachSummary">Loading athlete telemetry...</p>
+            <div class="coach-blocks">
+              <div class="coach-block">
+                <span class="coach-tag">NEXT SESSION FOCUS</span>
+                <p id="coachFocus">—</p>
+              </div>
+              <div class="coach-block">
+                <span class="coach-tag">RECOVERY PRIORITY</span>
+                <p id="coachRecovery">—</p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Right Column: Weekly Consistency + Workout Logger + PRs + History -->
+      <section class="col-stack">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>7-Day Consistency Grid</h2>
+              <p class="muted">Workouts &amp; daily habit readiness</p>
+            </div>
+            <span class="muted small-note">Green = workout or 60%+ habits</span>
+          </div>
+          <div class="consistency-grid" id="weeklyGrid"></div>
+        </article>
+
+        <article class="card" id="workoutLoggerCard">
+          <div class="card-head">
+            <div>
+              <h2>Workout Logger</h2>
+              <p class="muted">Build exercises &amp; track total tonnage</p>
+            </div>
+            <div class="live-volume-pill">
+              Est. Volume: <strong id="liveVolumeDisplay">0 kg</strong>
+            </div>
+          </div>
+
+          <form id="workoutForm" class="workout-form">
+            <div class="form-row-3">
+              <label class="field">
+                <span>Session Title</span>
+                <input type="text" id="workoutTitleInput" placeholder="e.g., Push Day Power" required />
+              </label>
+              <label class="field">
+                <span>Category</span>
+                <select id="workoutCategoryInput">
+                  <option value="Strength">Strength</option>
+                  <option value="Hypertrophy">Hypertrophy</option>
+                  <option value="Conditioning">Conditioning</option>
+                  <option value="Mobility">Mobility</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Duration (min)</span>
+                <input type="number" id="workoutDurationInput" min="1" max="600" value="45" required />
+              </label>
+            </div>
+
+            <div class="quick-lifts">
+              <span class="muted small-note">Quick Add Lift:</span>
+              <button class="chip-lift" type="button" data-lift="Barbell Bench Press">+ Bench Press</button>
+              <button class="chip-lift" type="button" data-lift="Back Squat">+ Back Squat</button>
+              <button class="chip-lift" type="button" data-lift="Deadlift">+ Deadlift</button>
+              <button class="chip-lift" type="button" data-lift="Overhead Press">+ Overhead Press</button>
+              <button class="chip-lift" type="button" data-lift="Weighted Pull-Ups">+ Pull-Ups</button>
+              <button class="chip-lift" type="button" data-lift="Romanian Deadlift">+ RDL</button>
+            </div>
+
+            <div id="exerciseBuilderList" class="exercise-list"></div>
+
+            <div class="builder-actions">
+              <button class="btn btn-ghost" id="addExerciseBtn" type="button">+ Add Exercise</button>
+            </div>
+
+            <label class="field">
+              <span>Session Notes (optional)</span>
+              <input type="text" id="workoutNotesInput" placeholder="RPE, tempo, PR attempt, energy level..." />
+            </label>
+
+            <div class="form-footer">
+              <span class="form-feedback" id="workoutFormFeedback" role="status"></span>
+              <button class="btn btn-primary" type="submit" id="saveWorkoutBtn">Save Workout</button>
+            </div>
+          </form>
+        </article>
+
+        <div class="split-lower">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>Personal Records</h2>
+                <p class="muted">Top lift weights across logs</p>
+              </div>
+            </div>
+            <div id="prList" class="pr-list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2>Recent Sessions</h2>
+                <p class="muted" id="workoutCountLabel">0 logged</p>
+              </div>
+            </div>
+            <div id="workoutHistoryList" class="history-list"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Goals Modal -->
+  <dialog id="goalsDialog" class="modal">
+    <form id="goalsForm" class="modal-card">
+      <div class="card-head">
+        <h2>Daily &amp; Weekly Targets</h2>
+        <button type="button" class="btn btn-ghost" id="closeGoalsBtn">Close</button>
+      </div>
+      <div class="modal-fields">
+        <label class="field">
+          <span>Daily Water Goal (ml)</span>
+          <input type="number" id="goalWaterInput" min="250" max="20000" step="50" required />
+        </label>
+        <label class="field">
+          <span>Daily Sleep Goal (hours)</span>
+          <input type="number" id="goalSleepInput" min="1" max="24" step="0.5" required />
+        </label>
+        <label class="field">
+          <span>Daily Steps Goal</span>
+          <input type="number" id="goalStepsInput" min="500" max="100000" step="500" required />
+        </label>
+        <label class="field">
+          <span>Daily Protein Goal (g)</span>
+          <input type="number" id="goalProteinInput" min="10" max="500" step="5" required />
+        </label>
+        <label class="field">
+          <span>Weekly Workout Target</span>
+          <input type="number" id="goalWeeklyWorkoutsInput" min="1" max="14" step="1" required />
+        </label>
+      </div>
+      <div class="form-footer">
+        <span class="form-feedback" id="goalsFeedback"></span>
+        <button type="submit" class="btn btn-primary">Save Targets</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

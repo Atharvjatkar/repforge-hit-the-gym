@@ -1,0 +1,14 @@
+{
+  "name": "repforge",
+  "version": "1.0.0",
+  "description": "RepForge - High-energy fitness & health habit tracker for Track 2: Hit the Gym",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}
