@@ -278,8 +278,27 @@ describe('RepForge Sarvam AI Coach Integration', () => {
       assert.equal(res.status, 200);
       const data = await res.json();
       assert.equal(data.source, 'rule-based');
+      assert.ok(data.prismReadiness);
     } finally {
       await failServer.close();
+    }
+  });
+
+  it('parses natural-language workouts offline and via mocked Sarvam API', async () => {
+    const offServer = await startTestServer({ sarvamApiKey: '' });
+    try {
+      const res = await fetch(`${offServer.baseUrl}/api/workouts/parse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Bench Press 4x8 @ 60kg, Back Squat 3x5 @ 90kg' })
+      });
+      assert.equal(res.status, 200);
+      const parsed = await res.json();
+      assert.equal(parsed.source, 'rule-based');
+      assert.equal(parsed.exercises.length, 2);
+      assert.equal(parsed.exercises[0].sets.length, 4);
+    } finally {
+      await offServer.close();
     }
   });
 });

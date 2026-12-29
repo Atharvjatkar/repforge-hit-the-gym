@@ -81,7 +81,12 @@
     coachSummary: document.getElementById('coachSummary'),
     coachFocus: document.getElementById('coachFocus'),
     coachRecovery: document.getElementById('coachRecovery'),
+    coachPrismRec: document.getElementById('coachPrismRec'),
+    coachPrismRisk: document.getElementById('coachPrismRisk'),
+    speakCoachBtn: document.getElementById('speakCoachBtn'),
     refreshCoachBtn: document.getElementById('refreshCoachBtn'),
+    quickParseInput: document.getElementById('quickParseInput'),
+    quickParseBtn: document.getElementById('quickParseBtn'),
     goalsDialog: document.getElementById('goalsDialog'),
     openGoalsBtn: document.getElementById('openGoalsBtn'),
     closeGoalsBtn: document.getElementById('closeGoalsBtn'),
@@ -249,10 +254,14 @@
         body: JSON.stringify({ date: state.activeDate })
       });
       els.coachSourceLabel.textContent =
-        coach.source === 'sarvam' ? 'Powered by Sarvam AI (sarvam-m)' : 'Built-in Telemetry Coach';
+        coach.source === 'sarvam' ? 'Powered by Sarvam AI (105B + Prism)' : 'Built-in Telemetry Coach';
       els.coachSummary.textContent = coach.summary;
       els.coachFocus.textContent = coach.focusAction;
       els.coachRecovery.textContent = coach.recoveryTip;
+      if (coach.prismReadiness && els.coachPrismRec) {
+        els.coachPrismRec.textContent = `${coach.prismReadiness.recommendation} (${coach.prismReadiness.provider === 'sarvam-prism' ? 'Sarvam Prism' : 'Telemetry'})`;
+        els.coachPrismRisk.textContent = `Fatigue Risk: ${coach.prismReadiness.fatigueRisk}/5 · Push PR Prob: ${Math.round((coach.prismReadiness.pushHeavyProbability || 0.5) * 100)}%`;
+      }
     } catch (err) {
       els.coachSummary.textContent = err.message;
     } finally {
@@ -556,6 +565,61 @@
     });
 
     els.refreshCoachBtn.addEventListener('click', loadCoach);
+
+    if (els.speakCoachBtn) {
+      els.speakCoachBtn.addEventListener('click', async () => {
+        const text = `${els.coachSummary.textContent}. Focus: ${els.coachFocus.textContent}. Recovery: ${els.coachRecovery.textContent}`;
+        els.speakCoachBtn.disabled = true;
+        els.speakCoachBtn.textContent = 'Speaking...';
+        try {
+          const res = await api('/api/sarvam/tts', {
+            method: 'POST',
+            body: JSON.stringify({
+              text,
+              languageCode: 'en-IN',
+              speaker: 'ashwin_en_sports_energetic'
+            })
+          });
+          if (res.audioBase64) {
+            const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
+            await audio.play();
+          } else if ('speechSynthesis' in window) {
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+          }
+        } catch (err) {
+          els.coachSummary.textContent = `${els.coachSummary.textContent} (Audio: ${err.message})`;
+        } finally {
+          els.speakCoachBtn.disabled = false;
+          els.speakCoachBtn.textContent = 'Listen (Bulbul v4)';
+        }
+      });
+    }
+
+    if (els.quickParseBtn) {
+      els.quickParseBtn.addEventListener('click', async () => {
+        const text = (els.quickParseInput.value || '').trim() || 'Bench Press 4x8 @ 60kg, Romanian Deadlift 3x10 @ 80kg';
+        els.quickParseBtn.disabled = true;
+        els.quickParseBtn.textContent = 'Parsing...';
+        try {
+          const parsed = await api('/api/workouts/parse', {
+            method: 'POST',
+            body: JSON.stringify({ text })
+          });
+          els.workoutTitleInput.value = parsed.title || 'Parsed Workout';
+          els.workoutCategoryInput.value = parsed.category || 'Strength';
+          state.exercises = parsed.exercises;
+          renderExerciseBuilder();
+          els.workoutFormFeedback.classList.remove('error');
+          els.workoutFormFeedback.textContent = `Parsed via ${parsed.source === 'sarvam' ? 'Sarvam AI (105B)' : 'built-in parser'} — review and click Save Workout!`;
+        } catch (err) {
+          els.workoutFormFeedback.classList.add('error');
+          els.workoutFormFeedback.textContent = err.message;
+        } finally {
+          els.quickParseBtn.disabled = false;
+          els.quickParseBtn.textContent = 'AI Parse';
+        }
+      });
+    }
 
     els.openGoalsBtn.addEventListener('click', () => {
       const g = state.dashboard?.goals;

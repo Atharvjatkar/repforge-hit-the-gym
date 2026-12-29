@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const sarvamSuite = require('./sarvam-suite');
 
 const DEFAULT_PORT = 3002;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -399,13 +400,122 @@ function buildRuleBasedCoach(dashboard) {
       : 'No workouts logged yet — log your first session to calibrate volume and PR tracking.'
   }`;
 
+  const recommendation =
+    readinessScore >= 80
+      ? 'Push PR'
+      : readinessScore >= 55
+      ? 'Controlled Volume'
+      : 'Active Recovery';
+  const fatigueRisk = readinessScore >= 80 ? 2 : readinessScore >= 55 ? 3 : 4;
+
   return {
     source: 'rule-based',
     summary,
     focusAction,
     recoveryTip,
+    prismReadiness: {
+      provider: 'rule-based',
+      recommendation,
+      fatigueRisk,
+      pushHeavyProbability: Number((readinessScore / 100).toFixed(2))
+    },
     generatedAt: new Date().toISOString()
   };
+}
+
+function parseWorkoutDeterministic(text) {
+  const raw = String(text || '').trim();
+  const segments = raw
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const exercises = [];
+
+  for (const seg of segments) {
+    const match = seg.match(/^(.+?)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*(?:@|at)?\s*(\d+(?:\.\d+)?)\s*(kg|lb)?)?/i);
+    if (match) {
+      const name = match[1].trim();
+      const setCount = Math.min(10, Math.max(1, Number(match[2]) || 3));
+      const reps = Math.min(200, Math.max(1, Number(match[3]) || 8));
+      const weight = Number(match[4] || 20);
+      const unit = (match[5] || 'kg').toLowerCase() === 'lb' ? 'lb' : 'kg';
+      exercises.push({
+        name,
+        sets: Array.from({ length: setCount }, () => ({ reps, weight, unit }))
+      });
+    } else if (seg.length >= 2) {
+      exercises.push({
+        name: seg.slice(0, 60),
+        sets: [{ reps: 10, weight: 20, unit: 'kg' }]
+      });
+    }
+  }
+
+  return {
+    source: 'rule-based',
+    title: exercises[0] ? `${exercises[0].name} Session` : 'Custom Training Session',
+    category: /run|sprint|hiit|cardio|row|cycle/i.test(raw) ? 'Conditioning' : 'Strength',
+    exercises: exercises.length > 0 ? exercises : [{ name: 'Barbell Squat', sets: [{ reps: 8, weight: 60, unit: 'kg' }] }]
+  };
+}
+
+async function parseWorkoutWithAI(text, sarvamApiKey, fetchImpl) {
+  const fallback = parseWorkoutDeterministic(text);
+  if (!sarvamApiKey || typeof fetchImpl !== 'function') {
+    return fallback;
+  }
+  try {
+    const res = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-subscription-key': sarvamApiKey,
+        Authorization: `Bearer ${sarvamApiKey}`
+      },
+      body: JSON.stringify({
+        model: 'sarvam-105b-conversations',
+        temperature: 0.2,
+        max_tokens: 450,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Parse a workout description into strict JSON: {"title":"string","category":"Strength|Hypertrophy|Conditioning|Mobility","exercises":[{"name":"string","sets":[{"reps":8,"weight":60,"unit":"kg"}]}]}. Return JSON only.'
+          },
+          { role: 'user', content: String(text || '').slice(0, 600) }
+        ]
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return fallback;
+    const data = await res.json();
+    const parsed = sarvamSuite.parseJsonFromLLM(data?.choices?.[0]?.message?.content || '');
+    if (!parsed || !Array.isArray(parsed.exercises) || parsed.exercises.length === 0) {
+      return fallback;
+    }
+    const cleanExercises = parsed.exercises
+      .filter((ex) => ex && ex.name && Array.isArray(ex.sets) && ex.sets.length > 0)
+      .slice(0, 8)
+      .map((ex) => ({
+        name: String(ex.name).trim(),
+        sets: ex.sets.slice(0, 10).map((s) => ({
+          reps: Math.max(1, Number(s.reps) || 8),
+          weight: Math.max(0, Number(s.weight) || 0),
+          unit: s.unit === 'lb' ? 'lb' : 'kg'
+        }))
+      }));
+    if (cleanExercises.length === 0) return fallback;
+    return {
+      source: 'sarvam',
+      title: String(parsed.title || fallback.title).trim(),
+      category: ['Strength', 'Hypertrophy', 'Conditioning', 'Mobility'].includes(parsed.category)
+        ? parsed.category
+        : fallback.category,
+      exercises: cleanExercises
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 async function generateCoachInsight(dashboard, sarvamApiKey, fetchImpl) {
@@ -432,7 +542,7 @@ async function generateCoachInsight(dashboard, sarvamApiKey, fetchImpl) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    const res = await fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
+    const chatPromise = fetchImpl('https://api.sarvam.ai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -440,9 +550,9 @@ async function generateCoachInsight(dashboard, sarvamApiKey, fetchImpl) {
         Authorization: `Bearer ${sarvamApiKey}`
       },
       body: JSON.stringify({
-        model: 'sarvam-m',
+        model: 'sarvam-105b-conversations',
         temperature: 0.4,
-        max_tokens: 280,
+        max_tokens: 320,
         messages: [
           {
             role: 'system',
@@ -457,6 +567,34 @@ async function generateCoachInsight(dashboard, sarvamApiKey, fetchImpl) {
       }),
       signal: controller.signal
     });
+
+    const prismPromise = sarvamSuite
+      .decide({
+        apiKey: sarvamApiKey,
+        fetchImpl,
+        state: `Readiness ${dashboard.readinessScore}%, sleep ${dashboard.habit.sleepHours}h/${dashboard.goals.sleepGoalHours}h, water ${dashboard.habit.waterMl}ml, workouts this week ${dashboard.weeklyStats.workoutsCompleted}/${dashboard.goals.weeklyWorkoutTarget}, volume ${dashboard.weeklyStats.totalVolume}kg.`,
+        questions: {
+          push_heavy: { type: 'noul', instructions: 'Should the athlete push for a heavy PR today rather than moderating intensity?' },
+          recommendation: {
+            type: 'choice',
+            instructions: 'Choose optimal training prescription',
+            criteria: {
+              'Push PR': 'High readiness, go heavy',
+              'Controlled Volume': 'Stick to planned RIR 2-3',
+              'Active Recovery': 'Mobility, zone 2, or deload'
+            }
+          },
+          fatigue_risk: {
+            type: 'score',
+            instructions: 'Rate fatigue/injury risk from 1 (low) to 5 (high)',
+            criteria: ['1 - Fresh', '2 - Mild', '3 - Moderate', '4 - Elevated', '5 - High risk']
+          }
+        },
+        timeoutMs: 8000
+      })
+      .catch(() => null);
+
+    const [res, prismResult] = await Promise.all([chatPromise, prismPromise]);
     clearTimeout(timer);
 
     if (!res.ok) {
@@ -469,17 +607,28 @@ async function generateCoachInsight(dashboard, sarvamApiKey, fetchImpl) {
       return fallback;
     }
 
-    const cleaned = content.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-    if (!parsed.summary || !parsed.focusAction || !parsed.recoveryTip) {
+    const parsed = sarvamSuite.parseJsonFromLLM(content);
+    if (!parsed || !parsed.summary || !parsed.focusAction || !parsed.recoveryTip) {
       return fallback;
     }
+
+    const prismAnswers = prismResult?.answers;
+    const prismReadiness =
+      prismAnswers && prismAnswers.recommendation
+        ? {
+            provider: 'sarvam-prism',
+            recommendation: prismAnswers.recommendation?.choice || fallback.prismReadiness.recommendation,
+            fatigueRisk: Number(prismAnswers.fatigue_risk?.score || fallback.prismReadiness.fatigueRisk),
+            pushHeavyProbability: Number((prismAnswers.push_heavy?.noul ?? fallback.prismReadiness.pushHeavyProbability).toFixed(2))
+          }
+        : fallback.prismReadiness;
 
     return {
       source: 'sarvam',
       summary: String(parsed.summary),
       focusAction: String(parsed.focusAction),
       recoveryTip: String(parsed.recoveryTip),
+      prismReadiness,
       generatedAt: new Date().toISOString()
     };
   } catch {
@@ -635,6 +784,17 @@ function createServer(options = {}) {
     try {
       const parsedUrl = new URL(req.url || '/', 'http://localhost');
       const pathname = decodeURIComponent(parsedUrl.pathname);
+
+      if (
+        await sarvamSuite.handleSarvamRoutes(req, res, pathname, req.method, {
+          apiKey: sarvamApiKey,
+          fetchImpl,
+          appName: 'RepForge',
+          appRole: 'athletic strength, habit & recovery coach',
+        })
+      ) {
+        return;
+      }
 
       if (req.method === 'GET' && pathname === '/api/health') {
         sendJson(res, 200, {
@@ -805,6 +965,18 @@ function createServer(options = {}) {
         return;
       }
 
+      if (req.method === 'POST' && pathname === '/api/workouts/parse') {
+        const body = await readJsonBody(req);
+        const text = String(body.text || '').trim();
+        if (!text) {
+          sendJson(res, 400, { error: 'Workout text description is required.' });
+          return;
+        }
+        const parsedWorkout = await parseWorkoutWithAI(text, sarvamApiKey, fetchImpl);
+        sendJson(res, 200, parsedWorkout);
+        return;
+      }
+
       if (req.method === 'POST' && pathname === '/api/coach') {
         const body = await readJsonBody(req);
         const reqDate = body.date && DATE_RE.test(String(body.date)) ? String(body.date) : todayISO();
@@ -834,6 +1006,7 @@ function createServer(options = {}) {
 }
 
 if (require.main === module) {
+  sarvamSuite.loadDotEnv(path.join(__dirname, '.env'));
   const port = Number(process.env.PORT) || DEFAULT_PORT;
   const server = createServer();
   server.listen(port, () => {

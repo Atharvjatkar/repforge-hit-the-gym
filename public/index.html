@@ -205,9 +205,16 @@
               <h2>RepForge Coach</h2>
               <p class="muted" id="coachSourceLabel">Built-in Telemetry Engine</p>
             </div>
-            <button class="btn btn-cyan" id="refreshCoachBtn" type="button">Analyze Today</button>
+            <div style="display:flex;gap:0.5rem;align-items:center;">
+              <button class="btn btn-ghost" id="speakCoachBtn" type="button">Listen (Bulbul v4)</button>
+              <button class="btn btn-cyan" id="refreshCoachBtn" type="button">Analyze Today</button>
+            </div>
           </div>
           <div class="coach-output" id="coachOutput">
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;" id="coachPrismRow">
+              <span class="badge" id="coachPrismRec">Calibrating...</span>
+              <span class="muted small-note" id="coachPrismRisk"></span>
+            </div>
             <p class="coach-summary" id="coachSummary">Loading athlete telemetry...</p>
             <div class="coach-blocks">
               <div class="coach-block">
@@ -248,6 +255,10 @@
           </div>
 
           <form id="workoutForm" class="workout-form">
+            <div class="quick-lifts" style="margin-bottom:0.5rem;">
+              <input type="text" id="quickParseInput" placeholder="AI Quick Log: e.g. Bench Press 4x8 @ 60kg, RDL 3x10 @ 80kg" style="flex:1;min-width:220px;padding:0.45rem 0.65rem;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(15,23,42,0.55);color:inherit;" />
+              <button class="btn btn-cyan" type="button" id="quickParseBtn">AI Parse</button>
+            </div>
             <div class="form-row-3">
               <label class="field">
                 <span>Session Title</span>
@@ -358,5 +369,6 @@
   </dialog>
 
   <script src="/app.js"></script>
+  <script src="/sarvam-widget.js" defer></script>
 </body>
 </html>
